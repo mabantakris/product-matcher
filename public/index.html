@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Matcher</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #0f0e0c; --paper: #f5f2eb; --cream: #ede9df;
+    --accent: #c84b2f; --green: #2a6b4f; --muted: #7a7369; --border: #d4cfc4;
+    --mono: 'DM Mono', monospace; --serif: 'Fraunces', Georgia, serif;
+  }
+  body { background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 13px; min-height: 100vh; line-height: 1.6; }
+
+  /* HEADER */
+  header { background: var(--ink); color: var(--paper); padding: 16px 28px; display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-family: var(--serif); font-weight: 300; font-size: 24px; letter-spacing: -.5px; }
+  header h1 em { font-style: italic; color: #c8b89a; }
+  .tagline { font-size: 10px; color: #a09080; letter-spacing: .1em; text-transform: uppercase; margin-left: auto; }
+
+  /* API KEY BAR */
+  .api-bar { display: flex; align-items: center; gap: 12px; padding: 10px 28px; background: #1a1917; border-bottom: 1px solid #333; }
+  .api-bar label { font-size: 10px; color: #a09080; text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
+  .api-bar input { flex: 1; background: #0f0e0c; border: 1px solid #444; color: #f5f2eb; font-family: var(--mono); font-size: 12px; padding: 6px 10px; outline: none; max-width: 480px; }
+  .api-bar input:focus { border-color: #c8b89a; }
+  .api-bar .hint { font-size: 10px; color: #666; }
+  .api-bar .hint a { color: #a09080; }
+
+  /* SETUP */
+  .setup { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid var(--ink); }
+  .col { padding: 20px 28px; border-right: 1px solid var(--border); }
+  .col:last-child { border-right: none; }
+  .col-label { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .col-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .pill { background: var(--ink); color: var(--paper); font-size: 9px; padding: 2px 7px; border-radius: 20px; }
+  textarea { width: 100%; height: 160px; background: var(--cream); border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 10px 12px; resize: vertical; outline: none; transition: border-color .2s; line-height: 1.7; }
+  textarea:focus { border-color: var(--ink); }
+  .file-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .file-btn { font-size: 10px; color: var(--muted); border: 1px dashed var(--border); padding: 4px 10px; cursor: pointer; transition: all .2s; background: none; font-family: var(--mono); }
+  .file-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .file-input { display: none; }
+  .cnt { font-size: 10px; color: var(--muted); }
+
+  /* CONFIG */
+  .cfg { display: flex; align-items: center; gap: 16px; padding: 11px 28px; border-bottom: 1px solid var(--border); background: var(--cream); flex-wrap: wrap; }
+  .cfg-item { display: flex; align-items: center; gap: 8px; }
+  .cfg-item label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .cfg-item input, .cfg-item select { background: var(--paper); border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 5px 10px; outline: none; }
+  .cfg-item input { width: 55px; }
+  .run-btn { margin-left: auto; background: var(--accent); color: #fff; border: none; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; padding: 9px 24px; cursor: pointer; display: flex; align-items: center; gap: 9px; transition: background .2s; }
+  .run-btn:hover:not(:disabled) { background: #a63a20; }
+  .run-btn:disabled { background: var(--muted); cursor: not-allowed; }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.3); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* PROGRESS */
+  .prog { height: 3px; background: var(--border); }
+  .prog-fill { height: 3px; background: var(--accent); transition: width .4s; }
+  .prog-label { font-size: 10px; color: var(--muted); padding: 4px 28px; background: var(--cream); border-bottom: 1px solid var(--border); display: none; }
+
+  /* ERROR */
+  .err { padding: 9px 28px; background: #fde8e4; color: var(--accent); font-size: 11px; border-bottom: 1px solid #f5c6bc; display: none; }
+
+  /* RESULTS */
+  .results { overflow-y: auto; }
+  .empty { padding: 50px 28px; text-align: center; color: var(--muted); }
+  .empty-big { font-family: var(--serif); font-size: 48px; font-weight: 300; font-style: italic; color: var(--border); display: block; margin-bottom: 10px; }
+
+  .thead { display: grid; grid-template-columns: 34px 1fr 20px 1fr 72px 110px; padding: 7px 28px; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--cream); position: sticky; top: 0; z-index: 5; }
+  .row { display: grid; grid-template-columns: 34px 1fr 20px 1fr 72px 110px; border-bottom: 1px solid var(--border); align-items: stretch; transition: background .15s; animation: fi .25s ease both; }
+  @keyframes fi { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; } }
+  .row:hover { background: var(--cream); }
+  .row.confirmed { background: #eef6f1; }
+  .row.skipped { opacity: .4; }
+  .cell { padding: 10px 11px; border-right: 1px solid var(--border); display: flex; align-items: center; }
+  .cell:last-child { border-right: none; }
+  .c-n { justify-content: center; color: var(--muted); font-size: 11px; }
+  .c-m { font-size: 12px; }
+  .c-ar { justify-content: center; color: var(--muted); font-size: 14px; }
+  .c-mt { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .c-sc { justify-content: center; }
+  .c-ac { gap: 5px; justify-content: center; }
+  .reason { font-size: 10px; color: var(--muted); font-style: italic; }
+
+  .msel { width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 2px 4px; outline: none; cursor: pointer; }
+  .msel:focus { border-bottom-color: var(--green); }
+
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 2px; }
+  .b-hi { background: #d4edda; color: #1a6b35; }
+  .b-md { background: #fff3cd; color: #856404; }
+  .b-lo { background: #fde8e4; color: #9c2a15; }
+
+  .btn-ok { background: var(--green); color: #fff; border: none; font-family: var(--mono); font-size: 10px; padding: 4px 9px; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; transition: background .15s; }
+  .btn-ok:hover { background: #1d5038; }
+  .btn-sk { background: none; border: 1px solid var(--border); font-family: var(--mono); font-size: 10px; padding: 4px 7px; cursor: pointer; color: var(--muted); transition: all .15s; }
+  .btn-sk:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* STATUS BAR */
+  .sbar { display: flex; align-items: center; gap: 18px; padding: 10px 28px; border-top: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-size: 11px; flex-wrap: wrap; }
+  .sv { font-weight: 500; font-size: 14px; margin-right: 3px; }
+  .sl { color: #a09080; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+  .sbar-btn { background: none; border: 1px solid #a09080; color: var(--paper); font-family: var(--mono); font-size: 11px; padding: 6px 16px; cursor: pointer; letter-spacing: .06em; text-transform: uppercase; transition: all .2s; }
+  .sbar-btn:hover { background: var(--paper); color: var(--ink); }
+  .ml { margin-left: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Product <em>Matcher</em></h1>
+  <span class="tagline">AI-Powered Catalog Alignment</span>
+</header>
+
+<!-- API KEY -->
+<div class="api-bar">
+  <label>Anthropic API Key</label>
+  <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+  <span class="hint">Get yours at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> — stored in memory only, never saved</span>
+</div>
+
+<!-- LISTS -->
+<div class="setup">
+  <div class="col">
+    <div class="col-label"><span class="pill">A</span>Merchant Product Names</div>
+    <textarea id="merchantInput" placeholder="Paste one product per line, e.g.&#10;apple iPhone 13&#10;samsung galaxy s21&#10;sony wh-1000xm4"></textarea>
+    <div class="file-row">
+      <button class="file-btn" onclick="document.getElementById('mFile').click()">↑ Upload .txt / .csv</button>
+      <input class="file-input" type="file" id="mFile" accept=".txt,.csv">
+      <span class="cnt" id="mCnt">0 products</span>
+    </div>
+  </div>
+  <div class="col">
+    <div class="col-label"><span class="pill">B</span>Internal Product Names</div>
+    <textarea id="internalInput" placeholder="Paste one product per line, e.g.&#10;Apple-iPhone 13 Blue&#10;Apple-iPhone 13 Midnight&#10;Apple-iPhone 13 Pink"></textarea>
+    <div class="file-row">
+      <button class="file-btn" onclick="document.getElementById('iFile').click()">↑ Upload .txt / .csv</button>
+      <input class="file-input" type="file" id="iFile" accept=".txt,.csv">
+      <span class="cnt" id="iCnt">0 products</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIG -->
+<div class="cfg">
+  <div class="cfg-item">
+    <label>Top matches</label>
+    <input type="number" id="topN" value="3" min="1" max="10">
+  </div>
+  <div class="cfg-item">
+    <label>Batch size</label>
+    <input type="number" id="batchSize" value="10" min="1" max="25">
+  </div>
+  <button class="run-btn" id="runBtn" onclick="runMatching()">
+    <div class="spinner" id="spinner"></div>
+    <span id="runLabel">Run Matching</span>
+  </button>
+</div>
+
+<div class="prog"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+<div class="prog-label" id="progLabel"></div>
+<div class="err" id="errMsg"></div>
+
+<!-- RESULTS -->
+<div class="results" id="resultsArea">
+  <div class="empty">
+    <span class="empty-big">—</span>
+    Enter your API key, paste both product lists, then click <strong>Run Matching</strong>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="sbar" id="sbar" style="display:none">
+  <span><span class="sv" id="sTotal">0</span><span class="sl">Total</span></span>
+  <span><span class="sv" id="sConf">0</span><span class="sl">Confirmed</span></span>
+  <span><span class="sv" id="sSkip">0</span><span class="sl">Skipped</span></span>
+  <span><span class="sv" id="sPend">0</span><span class="sl">Pending</span></span>
+  <button class="sbar-btn" onclick="confirmAll()">Confirm All</button>
+  <button class="sbar-btn ml" onclick="exportCSV()">Export CSV</button>
+</div>
+
+<script>
+let results = [];
+
+// ── File upload ──────────────────────────────────────────────────────────
+function loadFile(inputId, textareaId, cntId) {
+  document.getElementById(inputId).addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const lines = ev.target.result.split(/\r?\n/).map(l => l.split(',')[0].trim()).filter(Boolean);
+      document.getElementById(textareaId).value = lines.join('\n');
+      updateCount(textareaId, cntId);
+    };
+    reader.readAsText(file);
+  });
+}
+loadFile('mFile', 'merchantInput', 'mCnt');
+loadFile('iFile', 'internalInput', 'iCnt');
+
+function parseLines(id) {
+  return document.getElementById(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+}
+function updateCount(textareaId, cntId) {
+  const n = parseLines(textareaId.replace('Input','Input')).length;
+  // simpler: count lines
+  const lines = document.getElementById(textareaId).value.split('\n').filter(s => s.trim()).length;
+  document.getElementById(cntId).textContent = lines + ' product' + (lines !== 1 ? 's' : '');
+}
+document.getElementById('merchantInput').addEventListener('input', () => updateCount('merchantInput','mCnt'));
+document.getElementById('internalInput').addEventListener('input', () => updateCount('internalInput','iCnt'));
+
+// ── Run ──────────────────────────────────────────────────────────────────
+async function runMatching() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showErr('Please enter your Anthropic API key above.'); return; }
+
+  const merchantList = parseLines('merchantInput');
+  const internalList = parseLines('internalInput');
+  if (!merchantList.length || !internalList.length) { showErr('Both lists must have at least one item.'); return; }
+
+  const topN      = parseInt(document.getElementById('topN').value) || 3;
+  const batchSize = parseInt(document.getElementById('batchSize').value) || 10;
+
+  setLoading(true); clearErr(); results = [];
+  document.getElementById('sbar').style.display = 'none';
+
+  const chunks = [];
+  for (let i = 0; i < merchantList.length; i += batchSize)
+    chunks.push(merchantList.slice(i, i + batchSize));
+
+  for (let ci = 0; ci < chunks.length; ci++) {
+    setProg(Math.round(ci / chunks.length * 100),
+      Processing batch ${ci+1} of ${chunks.length}…);
+    try {
+      const res = await fetch('/api/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
+        body: JSON.stringify({ merchantChunk: chunks[ci], internalList, topN })
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.error || HTTP ${res.status});
+      }
+      const data = await res.json();
+      results.push(...data.map(item => ({
+        ...item,
+        chosen: item.matches[0]?.name || '',
+        status: 'pending'
+      })));
+      renderResults();
+    } catch (err) {
+      showErr('Error: ' + err.message);
+      setLoading(false);
+      return;
+    }
+  }
+
+  setProg(100, '');
+  document.getElementById('progLabel').style.display = 'none';
+  setLoading(false);
+  document.getElementById('sbar').style.display = 'flex';
+  updateStats();
+}
+
+// ── Render ───────────────────────────────────────────────────────────────
+function renderResults() {
+  if (!results.length) return;
+  const area = document.getElementById('resultsArea');
+
+  let html = `<div class="thead">
+    <div>#</div><div>Merchant Product</div><div></div>
+    <div>Best Internal Match</div><div style="text-align:center">Score</div>
+    <div style="text-align:center">Action</div>
+  </div>`;
+
+  results.forEach((item, idx) => {
+    const top    = item.matches[0] || {};
+    const score  = top.score || 0;
+    const bCls   = score >= 75 ? 'b-hi' : score >= 45 ? 'b-md' : 'b-lo';
+    const rCls   = 'row' + (item.status === 'confirmed' ? ' confirmed' : item.status === 'skipped' ? ' skipped' : '');
+    const opts   = item.matches.map(m =>
+      <option value="${esc(m.name)}" ${item.chosen===m.name?'selected':''}>${esc(m.name)} (${m.score}%)</option>
+    ).join('');
+
+    html += `<div class="${rCls}" id="row${idx}" style="animation-delay:${Math.min(idx*20,300)}ms">
+      <div class="cell c-n">${idx+1}</div>
+      <div class="cell c-m">${esc(item.merchant)}</div>
+      <div class="cell c-ar">→</div>
+      <div class="cell c-mt">
+        <select class="msel" onchange="setChosen(${idx},this.value)">
+          ${opts}
+          <option value="">— No match —</option>
+        </select>
+        ${top.reason ? <div class="reason">${esc(top.reason)}</div> : ''}
+      </div>
+      <div class="cell c-sc"><span class="badge ${bCls}">${score}%</span></div>
+      <div class="cell c-ac">
+        <button class="btn-ok" onclick="setStatus(${idx},'confirmed')">✓ Keep</button>
+        <button class="btn-sk" onclick="setStatus(${idx},'skipped')">Skip</button>
+      </div>
+    </div>`;
+  });
+
+  area.innerHTML = html;
+  updateStats();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setChosen(idx, val) { results[idx].chosen = val; }
+function setStatus(idx, status) {
+  results[idx].status = status;
+  const row = document.getElementById('row'+idx);
+  row.className = 'row' + (status==='confirmed'?' confirmed':status==='skipped'?' skipped':'');
+  updateStats();
+}
+function confirmAll() {
+  results.forEach((r,i) => { if(r.status==='pending') setStatus(i,'confirmed'); });
+}
+
+function updateStats() {
+  const conf = results.filter(r=>r.status==='confirmed').length;
+  const skip = results.filter(r=>r.status==='skipped').length;
+  document.getElementById('sTotal').textContent = results.length;
+  document.getElementById('sConf').textContent  = conf;
+  document.getElementById('sSkip').textContent  = skip;
+  document.getElementById('sPend').textContent  = results.length - conf - skip;
+}
+
+// ── Export ───────────────────────────────────────────────────────────────
+function exportCSV() {
+  const rows = [['Merchant Product','Matched Internal Product','Score','Reason','Status']];
+  results.forEach(item => {
+    const top = item.matches[0] || {};
+    rows.push([
+      "${item.merchant.replace(/"/g,'""')}",
+      "${(item.chosen||'').replace(/"/g,'""')}",
+      top.score || '',
+      "${(top.reason||'').replace(/"/g,'""')}",
+      item.status
+    ]);
+  });
+  const csv  = rows.map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href=url; a.download='product_matches.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────
+function setLoading(on) {
+  document.getElementById('runBtn').disabled = on;
+  document.getElementById('spinner').style.display = on ? 'block' : 'none';
+  document.getElementById('runLabel').textContent = on ? 'Matching…' : 'Run Matching';
+}
+function setProg(pct, label) {
+  document.getElementById('progFill').style.width = pct + '%';
+  const lbl = document.getElementById('progLabel');
+  lbl.style.display = label ? 'block' : 'none';
+  lbl.textContent = label;
+}
+function showErr(msg) {
+  const el = document.getElementById('errMsg');
+  el.style.display = 'block';
+  el.textContent = '⚠ ' + msg;
+}
+function clearErr() { document.getElementById('errMsg').style.display = 'none'; }
+</script>
+</body>
+</html>
